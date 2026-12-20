@@ -1,14 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "aman",
-  "main": ".open-next/worker.js",
   "compatibility_date": "2025-12-01",
-  "compatibility_flags": ["nodejs_compat"],
   "build": {
-    "command": "npx opennextjs-cloudflare build"
+    "command": "npm run build"
   },
   "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "directory": "./out",
+    "not_found_handling": "404-page"
   }
 }

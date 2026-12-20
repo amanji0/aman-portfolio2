@@ -7,11 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "^1.21.2",
     "geist": "^1.10.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.0",
