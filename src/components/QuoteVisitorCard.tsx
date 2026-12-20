@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Quote } from "lucide-react";
 import { PROFILE } from "@/data/portfolio";
 
+const COUNTER_NAMESPACE = "amanji0-portfolio-v1";
+const COUNTER_KEY = "visitors";
+const HIT_URL = `https://abacus.jasoncameron.dev/hit/${COUNTER_NAMESPACE}/${COUNTER_KEY}`;
+const GET_URL = `https://abacus.jasoncameron.dev/get/${COUNTER_NAMESPACE}/${COUNTER_KEY}`;
+const LOCAL_FALLBACK_KEY = "aman_portfolio_visits_fallback";
+
 function getOrdinal(n: number): string {
   const mod100 = n % 100;
   if (mod100 >= 11 && mod100 <= 13) return "th";
@@ -26,7 +32,6 @@ export function QuoteVisitorCard() {
   const hasIncrementedRef = useRef(false);
   const animRef = useRef<number | null>(null);
 
-  // Increment on visit & sync live via BroadcastChannel + polling
   useEffect(() => {
     const channel =
       typeof BroadcastChannel !== "undefined"
@@ -45,29 +50,38 @@ export function QuoteVisitorCard() {
       if (hasIncrementedRef.current) return;
       hasIncrementedRef.current = true;
       try {
-        const res = await fetch("/api/visitors", {
-          method: "POST",
-          cache: "no-store",
-        });
-        if (!res.ok) throw new Error("Failed to register visit");
-        const data = (await res.json()) as { count: number };
-        setTargetCount(data.count);
-        channel?.postMessage({ count: data.count });
+        const res = await fetch(HIT_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("Counter hit failed");
+        const data = (await res.json()) as { value: number };
+        const count = PROFILE.visitorBase + data.value;
+        setTargetCount(count);
+        try {
+          window.localStorage.setItem(LOCAL_FALLBACK_KEY, String(count));
+        } catch {}
+        channel?.postMessage({ count });
       } catch {
-        // Fallback if API is unavailable (e.g. static export)
-        setTargetCount((prev) => prev ?? PROFILE.visitorBase + 1);
+        try {
+          const prev = parseInt(
+            window.localStorage.getItem(LOCAL_FALLBACK_KEY) || String(PROFILE.visitorBase),
+            10
+          );
+          const next = (Number.isNaN(prev) ? PROFILE.visitorBase : prev) + 1;
+          window.localStorage.setItem(LOCAL_FALLBACK_KEY, String(next));
+          setTargetCount(next);
+        } catch {
+          setTargetCount(PROFILE.visitorBase + 1);
+        }
       }
     }
 
     async function refreshCount() {
       if (document.visibilityState !== "visible") return;
       try {
-        const res = await fetch("/api/visitors", { cache: "no-store" });
+        const res = await fetch(GET_URL, { cache: "no-store" });
         if (!res.ok) return;
-        const data = (await res.json()) as { count: number };
-        setTargetCount((prev) =>
-          prev === null || data.count > prev ? data.count : prev
-        );
+        const data = (await res.json()) as { value: number };
+        const count = PROFILE.visitorBase + data.value;
+        setTargetCount((prev) => (prev === null || count > prev ? count : prev));
       } catch {}
     }
 
@@ -80,7 +94,6 @@ export function QuoteVisitorCard() {
     };
   }, []);
 
-  // Smooth count-up roll animation whenever targetCount updates
   useEffect(() => {
     if (targetCount === null) return;
     const goal = targetCount;
